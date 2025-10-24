@@ -55,7 +55,7 @@ class TransformerMapper(nn.Module):
 
         bsz = input_emb.size(0)
 
-        projected_emb = self.project_layer(input_emb).unsqueeze(1)  # (B, prefix_len * D)
+        projected_emb = self.project_layer(input_emb)  # (B, prefix_len * D)
         tokens = torch.reshape(projected_emb, [bsz, self.prefix_length, self.llm_dim])  # (B, prefix_len, D)
         transformed = self.transformer(tokens)  # (B, prefix_len, D)
         prefix_embeddings = self.layernorm(transformed)  # (B, prefix_len, D)
