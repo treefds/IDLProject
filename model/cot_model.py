@@ -20,6 +20,7 @@ from model.mapper import TransformerMapper
 from model.feature_extractor import ComprehensiveFeatureExtractor, AcousticFeatures
 from model.evidence_serializer import EvidenceSerializer, SerializedEvidence
 from model.cot_reasoning import CoTReasoner, CoTPromptBuilder
+from model.logger import get_logger
 
 
 @dataclass
@@ -365,6 +366,18 @@ class CoTDeepfakeModel(nn.Module):
         features_s1 = self.feature_extractor.extract_all_features(audio_s1, sample_rate)
         features_s2 = self.feature_extractor.extract_all_features(audio_s2, sample_rate)
         
+        # Log feature extraction
+        logger = get_logger()
+        if logger:
+            logger.log_feature_extraction(
+                features=features_s2,
+                audio_info={
+                    "audio_s1_length": audio_s1.shape[-1] if audio_s1.dim() > 0 else 0,
+                    "audio_s2_length": audio_s2.shape[-1] if audio_s2.dim() > 0 else 0,
+                    "sample_rate": sample_rate
+                }
+            )
+        
         # 3. Serialize evidence (for batch, use first item for text prompt)
         evidence = self.evidence_serializer.serialize(features_s1, features_s2, batch_idx=0)
         
@@ -377,6 +390,17 @@ class CoTDeepfakeModel(nn.Module):
         
         # Get batch size
         batch_size = prefix_combined.shape[0]
+        
+        # Log model forward
+        if logger:
+            logger.log_model_forward(
+                batch_size=batch_size,
+                audio_lengths={
+                    "s1_length": audio_s1.shape[-1] if audio_s1.dim() > 0 else 0,
+                    "s2_length": audio_s2.shape[-1] if audio_s2.dim() > 0 else 0
+                },
+                mode="training" if self.training else "inference"
+            )
         
         # 5. Build prompt and tokenize
         prompt_builder = CoTPromptBuilder(
@@ -462,6 +486,13 @@ class CoTDeepfakeModel(nn.Module):
             cot_output = self.cot_reasoner.generate_rationale_and_verdict(evidence)
             rationale = cot_output.rationale
             verdict = cot_output.verdict
+            
+            # Log prediction
+            if logger:
+                logger.log_prediction(
+                    prediction=verdict,
+                    confidence=None  # Could extract from logits if needed
+                )
         
         # 9. Feature reconstruction (for training)
         if self.training and target_features is not None:

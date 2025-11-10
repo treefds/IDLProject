@@ -209,3 +209,4 @@ __marimo__/
 
 datasets/data_processing/the-fake-or-real-dataset/
 *.zip
+logs/

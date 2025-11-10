@@ -11,6 +11,7 @@ from model.evidence_serializer import EvidenceSerializer, SerializedEvidence
 from model.cot_reasoning import CoTReasoner, CoTPromptBuilder, CoTOutput
 from model.audio_encoder import AudioEncoder, AudioEncoderType, create_audio_encoder
 from model.mapper import TransformerMapper
+from model.logger import ModelLogger, get_logger, set_logger, create_logger
 
 __all__ = [
     'CoTDeepfakeModel',
@@ -26,5 +27,9 @@ __all__ = [
     'AudioEncoderType',
     'create_audio_encoder',
     'TransformerMapper',
+    'ModelLogger',
+    'get_logger',
+    'set_logger',
+    'create_logger',
 ]
 
