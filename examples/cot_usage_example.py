@@ -15,11 +15,26 @@ from transformers import GPT2LMHeadModel, GPT2Tokenizer
 
 from model.cot_model import CoTDeepfakeModel, CoTModelOutput
 from model.mapper import TransformerMapper
+from model.logger import create_logger
 
 
 def example_inference():
     """Example: Inference with CoT model."""
     print("=== CoT Model Inference Example ===\n")
+    
+    # Create logger to track prompts and reasoning
+    logger = create_logger(
+        log_dir="./logs",
+        log_level="INFO",
+        log_to_console=True,
+        log_to_file=True,
+        log_prompts=True,      # Enable prompt logging
+        log_features=False,    # Disable detailed feature logging
+        log_reasoning=True     # Enable reasoning output logging
+    )
+    print(f"Logger created. Log files:")
+    print(f"  Main log: {logger.get_log_file()}")
+    print(f"  Prompt log: {logger.get_prompt_log_file()}\n")
     
     # Initialize LLM
     llm_model = GPT2LMHeadModel.from_pretrained("gpt2")
@@ -57,11 +72,28 @@ def example_inference():
     print(f"Rationale: {output.rationale}")
     print(f"Verdict: {output.verdict}")
     print()
+    print(f"Check log files for detailed prompts and reasoning:")
+    print(f"  Main log: {logger.get_log_file()}")
+    print(f"  Prompt log: {logger.get_prompt_log_file()}\n")
 
 
 def example_training():
     """Example: Training with CoT model."""
     print("=== CoT Model Training Example ===\n")
+    
+    # Create logger to track prompts and training
+    logger = create_logger(
+        log_dir="./logs",
+        log_level="INFO",
+        log_to_console=True,
+        log_to_file=True,
+        log_prompts=True,      # Enable prompt logging for training
+        log_features=False,
+        log_reasoning=True
+    )
+    print(f"Logger created. Log files:")
+    print(f"  Main log: {logger.get_log_file()}")
+    print(f"  Prompt log: {logger.get_prompt_log_file()}\n")
     
     # Initialize LLM
     llm_model = GPT2LMHeadModel.from_pretrained("gpt2")
@@ -112,17 +144,29 @@ def example_training():
         target_features=target_features
     )
     
+    # Log losses
+    loss_dict = {
+        'cls_loss': losses['cls_loss'].item(),
+        'tok_loss': losses['tok_loss'].item(),
+        'feat_loss': losses['feat_loss'].item(),
+        'total_loss': losses['total_loss'].item()
+    }
+    logger.log_losses(losses=loss_dict, step=1, epoch=1)
+    
     print("Training losses:")
-    print(f"  Classification loss: {losses['cls_loss'].item():.4f}")
-    print(f"  Token prediction loss: {losses['tok_loss'].item():.4f}")
-    print(f"  Feature reconstruction loss: {losses['feat_loss'].item():.4f}")
-    print(f"  Total loss: {losses['total_loss'].item():.4f}")
+    print(f"  Classification loss: {loss_dict['cls_loss']:.4f}")
+    print(f"  Token prediction loss: {loss_dict['tok_loss']:.4f}")
+    print(f"  Feature reconstruction loss: {loss_dict['feat_loss']:.4f}")
+    print(f"  Total loss: {loss_dict['total_loss']:.4f}")
     print()
     
     # Backward pass
     losses['total_loss'].backward()
     
     print("Training step completed.")
+    print(f"\nCheck log files for detailed prompts and reasoning:")
+    print(f"  Main log: {logger.get_log_file()}")
+    print(f"  Prompt log: {logger.get_prompt_log_file()}")
 
 
 if __name__ == "__main__":
