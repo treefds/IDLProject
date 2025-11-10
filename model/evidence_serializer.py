@@ -10,6 +10,7 @@ from typing import Dict, Any, Optional, Tuple, List
 from dataclasses import dataclass
 
 from model.feature_extractor import AcousticFeatures
+from model.logger import get_logger
 
 
 @dataclass
@@ -220,11 +221,32 @@ class EvidenceSerializer:
         # Feature names
         feature_names = names_s2 if names_s2 else names_s1
         
-        return SerializedEvidence(
+        # Log evidence serialization
+        logger = get_logger()
+        if logger:
+            logger.log_evidence_serialization(
+                evidence=None,  # Will be set after creation
+                feature_names=feature_names
+            )
+        
+        evidence_obj = SerializedEvidence(
             text_prompt=text_prompt,
             feature_vector=vec_s2_normalized,
             feature_names=feature_names,
         )
+        
+        # Log prompt if enabled
+        if logger and logger._log_prompts:
+            logger.log_prompt(
+                prompt=text_prompt,
+                prompt_type="evidence_serialization",
+                metadata={
+                    "num_features": len(feature_names),
+                    "label": label
+                }
+            )
+        
+        return evidence_obj
     
     def _serialize_to_text(self,
                            features_s1: AcousticFeatures,

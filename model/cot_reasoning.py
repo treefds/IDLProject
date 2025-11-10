@@ -11,6 +11,7 @@ from typing import Optional, Dict, Any, List, Tuple
 from dataclasses import dataclass
 
 from model.evidence_serializer import SerializedEvidence
+from model.logger import get_logger
 
 
 @dataclass
@@ -187,6 +188,18 @@ class CoTReasoner:
         # Build prompt
         prompt = self.prompt_builder.build_inference_prompt(evidence)
         
+        # Log prompt
+        logger = get_logger()
+        if logger:
+            logger.log_prompt(
+                prompt=prompt,
+                prompt_type="inference",
+                metadata={
+                    "max_rationale_length": self.max_rationale_length,
+                    "temperature": self.temperature
+                }
+            )
+        
         # Tokenize prompt
         input_ids = self.tokenizer.encode(prompt, return_tensors="pt")
         input_ids = input_ids.to(self.llm_model.device if hasattr(self.llm_model, 'device') else next(self.llm_model.parameters()).device)
@@ -207,6 +220,17 @@ class CoTReasoner:
         
         # Parse rationale and verdict
         rationale, verdict = self._parse_output(generated_text, prompt)
+        
+        # Log reasoning output
+        if logger:
+            logger.log_reasoning(
+                rationale=rationale,
+                verdict=verdict,
+                metadata={
+                    "generated_length": len(generated_text),
+                    "rationale_length": len(rationale) if rationale else 0
+                }
+            )
         
         return CoTOutput(
             rationale=rationale,
@@ -290,6 +314,18 @@ class CoTReasoner:
         else:
             # Inference mode
             prompt = self.prompt_builder.build_inference_prompt(evidence)
+        
+        # Log prompt for training
+        logger = get_logger()
+        if logger and target_rationale is not None:
+            logger.log_prompt(
+                prompt=prompt,
+                prompt_type="training",
+                metadata={
+                    "has_target_rationale": target_rationale is not None,
+                    "has_target_label": target_label is not None
+                }
+            )
         
         # Tokenize
         input_ids = self.tokenizer.encode(prompt, return_tensors="pt")
