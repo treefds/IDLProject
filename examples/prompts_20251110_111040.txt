@@ -1,0 +1,85 @@
+
+================================================================================
+Prompt Type: evidence_serialization
+Timestamp: 2025-11-10 11:10:41
+Metadata:
+  num_features: 17
+  label: None
+
+Prompt:
+================================================================================
+Comparing two speech utterances:
+
+Prosodic Features:
+  F0 mean diff: 0.00 Hz
+  Jitter: 0.0000
+  Shimmer: 0.0000
+
+Spectral Features:
+  F1 mean: 0.00 Hz
+  F2 mean: 0.00 Hz
+  F1/F2 smoothness: 0.0000
+
+Energy Features:
+  Energy variance: 0.0117
+
+Temporal Features:
+  Pause mean duration: 0.0000
+  Pause count: 0
+
+Physiological Features:
+  Breath rate: 0.00 per second
+
+Based on these acoustic features, determine if the second utterance is:
+- authentic (genuine human speech)
+- deepfake (synthetic or impersonated speech)
+
+First, reason about the evidence above, then provide your verdict.
+================================================================================
+
+
+================================================================================
+Prompt Type: training
+Timestamp: 2025-11-10 11:10:42
+Metadata:
+  batch_size: 2
+  has_target_rationale: True
+  has_label: True
+
+Prompt:
+================================================================================
+Comparing two speech utterances:
+
+Prosodic Features:
+  F0 mean diff: 0.00 Hz
+  Jitter: 0.0000
+  Shimmer: 0.0000
+
+Spectral Features:
+  F1 mean: 0.00 Hz
+  F2 mean: 0.00 Hz
+  F1/F2 smoothness: 0.0000
+
+Energy Features:
+  Energy variance: 0.0117
+
+Temporal Features:
+  Pause mean duration: 0.0000
+  Pause count: 0
+
+Physiological Features:
+  Breath rate: 0.00 per second
+
+Based on these acoustic features, determine if the second utterance is:
+- authentic (genuine human speech)
+- deepfake (synthetic or impersonated speech)
+
+First, reason about the evidence above, then provide your verdict.
+
+<think>
+F0 mean diff: 12.5 Hz; jitter: 0.002; Based on these features, I think this is authentic.
+</think>
+
+The given audio is authentic.
+================================================================================
+

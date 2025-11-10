@@ -413,8 +413,26 @@ class CoTDeepfakeModel(nn.Module):
                 evidence, target_rationales[0] if target_rationales else None,
                 "deepfake" if labels is not None and labels[0] == 1 else "authentic" if labels is not None else None
             )
+            # Log training prompt
+            if logger:
+                logger.log_prompt(
+                    prompt=prompt,
+                    prompt_type="training",
+                    metadata={
+                        "batch_size": batch_size,
+                        "has_target_rationale": target_rationales is not None,
+                        "has_label": labels is not None
+                    }
+                )
         else:
             prompt = prompt_builder.build_inference_prompt(evidence)
+            # Log inference prompt (if not already logged by CoTReasoner)
+            if logger and not self.training:
+                logger.log_prompt(
+                    prompt=prompt,
+                    prompt_type="inference",
+                    metadata={"batch_size": batch_size}
+                )
         
         # Tokenize prompt - use tokenizer() for proper tokenization
         if self.tokenizer.pad_token is None:
