@@ -23,8 +23,8 @@ class WrappedALLM(nn.Module):
 
         # Load Whisper
 
-        tag_whisper_pretrained = "openai/whisper-small"
-        tag_llm_pretrained = "gpt2"
+        tag_whisper_pretrained = "/ocean/projects/cis250230p/shared/checkpoints/openai/whisper-small"
+        tag_llm_pretrained = "/ocean/projects/cis250230p/shared/checkpoints/gpt2"
         
         if load_pretrained:
             self.processor = WhisperProcessor.from_pretrained(tag_whisper_pretrained)# .to(device)
@@ -133,7 +133,7 @@ class WrappedALLM(nn.Module):
 
 
 if __name__ == "__main__":
-    allm = WrappedALLM(40, TransformerMapper, "cpu", False)
+    allm = WrappedALLM(40, TransformerMapper, "cpu", True)
     print(allm)
     waveform = torch.randn(16000)   # one second
     print(f"Input: {waveform.shape}")
