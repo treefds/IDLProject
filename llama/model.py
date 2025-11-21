@@ -453,14 +453,15 @@ class Transformer(nn.Module):
             self.params.dim // self.params.n_heads, self.params.max_seq_len * 2
         )
 
-    @torch.inference_mode()
-    def forward(self, tokens: torch.Tensor, start_pos: int):
+    def forward(self, tokens: torch.Tensor, start_pos: int, prefix_embeds: Optional[torch.Tensor] = None):
         """
         Perform a forward pass through the Transformer model.
 
         Args:
             tokens (torch.Tensor): Input token indices.
             start_pos (int): Starting position for attention caching.
+            prefix_embeds (torch.Tensor, optional): Prefix embeddings to prepend (e.g., audio embeddings).
+                                                    Shape: [batch, prefix_len, dim]
 
         Returns:
             torch.Tensor: Output logits after applying the Transformer model.
@@ -468,6 +469,14 @@ class Transformer(nn.Module):
         """
         _bsz, seqlen = tokens.shape
         h = self.tok_embeddings(tokens)
+
+        # Prepend prefix embeddings if provided (for multimodal input)
+        prefix_len = 0
+        if prefix_embeds is not None:
+            prefix_len = prefix_embeds.shape[1]
+            h = torch.cat([prefix_embeds, h], dim=1)
+            seqlen = h.shape[1]  # Update sequence length
+
         self.freqs_cis = self.freqs_cis.to(h.device)
         freqs_cis = self.freqs_cis[start_pos : start_pos + seqlen]
 

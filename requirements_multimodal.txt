@@ -1,0 +1,23 @@
+# Multimodal Llama Requirements
+
+# Core dependencies (existing)
+torch>=2.0.0
+fairscale>=0.4.13
+fire>=0.5.0
+sentencepiece>=0.1.99
+
+# Audio processing
+librosa>=0.10.0
+soundfile>=0.12.1
+
+# Whisper and transformers
+transformers>=4.35.0
+accelerate>=0.24.0
+
+# Training utilities
+tqdm>=4.65.0
+numpy>=1.24.0
+
+# Optional: for advanced features
+# peft>=0.6.0  # For LoRA fine-tuning (Stage 2)
+# bitsandbytes>=0.41.0  # For quantization
