@@ -92,10 +92,20 @@ class AudioEncoder(nn.Module):
         Returns:
             torch.Tensor: Input features ready for forward pass
         """
-        import librosa
+        import soundfile as sf
+        import numpy as np
 
-        # Load audio file
-        audio, sr = librosa.load(audio_path, sr=sampling_rate)
+        # Load audio file with soundfile (native FLAC support)
+        audio, sr = sf.read(audio_path, dtype='float32')
+
+        # Convert to mono if stereo
+        if len(audio.shape) > 1:
+            audio = audio.mean(axis=1)
+
+        # Resample if necessary
+        if sr != sampling_rate:
+            import resampy
+            audio = resampy.resample(audio, sr, sampling_rate)
 
         # Process with Whisper processor
         input_features = self.processor(
