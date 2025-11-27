@@ -238,9 +238,9 @@ class CoTDeepfakeModel(nn.Module):
         self.classifier = nn.Linear(llm_hidden_size, num_classes).to(self.device)
         
         # Loss weights
-        self.lambda_cls = 1.0  # Classification loss weight
+        self.lambda_cls = 0.0  # Classification loss weight
         self.lambda_tok = 1.0  # Next-token prediction loss weight
-        self.lambda_feat = 0.5  # Feature reconstruction loss weight
+        self.lambda_feat = 0.0  # Feature reconstruction loss weight
     
     def _get_audio_hidden_size(self) -> int:
         """Get hidden size of audio encoder."""
@@ -501,7 +501,7 @@ class CoTDeepfakeModel(nn.Module):
         
         if not self.training and self.cot_reasoner is not None:
             # Inference: generate rationale and verdict
-            cot_output = self.cot_reasoner.generate_rationale_and_verdict(evidence)
+            cot_output = self.cot_reasoner.generate_rationale_and_verdict(evidence) # TODO
             rationale = cot_output.rationale
             verdict = cot_output.verdict
             
@@ -513,14 +513,16 @@ class CoTDeepfakeModel(nn.Module):
                 )
         
         # 9. Feature reconstruction (for training)
-        if self.training and target_features is not None:
+        if self.training:
             # Use last hidden state for feature reconstruction
             rationale_embeds = cls_hidden
-            reconstructed_features = self.rationale_projector(rationale_embeds)  # [B, feature_dim]
-            
+
             # Rationale token logits (for next-token prediction loss)
             # Find thinking token positions in prompt
             rationale_logits = logits[:, prefix_combined.shape[1]:, :]  # Rationale token logits
+
+            if target_features is not None:
+                reconstructed_features = self.rationale_projector(rationale_embeds)  # [B, feature_dim]
         
         return CoTModelOutput(
             logits=cls_logits,
@@ -607,7 +609,7 @@ class CoTDeepfakeModel(nn.Module):
                 padded_target_ids = padded_target_ids[:batch_size]
             
             target_ids_tensor = torch.stack(padded_target_ids)  # [B, rationale_seq_len]
-            
+
             # Compute loss - ensure shapes match
             if output.rationale_logits.shape[1] > 0 and target_ids_tensor.shape[1] > 0:
                 # Reshape instead of view to handle non-contiguous tensors

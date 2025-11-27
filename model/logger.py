@@ -133,7 +133,7 @@ class ModelLogger:
         log_entry += f"\n{separator}\n\n"
         
         # Log to console
-        self.logger.info(f"Prompt logged ({prompt_type})")
+        # self.logger.info(f"Prompt logged ({prompt_type})")
         
         # Write to prompt log file
         if hasattr(self, 'prompt_log_file'):

@@ -263,6 +263,8 @@ class CoTReasoner:
             if end_idx > start_idx:
                 rationale = generated_text[start_idx:end_idx].strip()
         
+        rationale = generated_text   # overwrite
+
         # Extract verdict (look for "authentic" or "deepfake")
         verdict_markers = [
             ("authentic", "authentic"),
