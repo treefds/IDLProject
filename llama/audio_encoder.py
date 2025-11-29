@@ -3,99 +3,153 @@
 
 import torch
 import torch.nn as nn
-from transformers import WhisperModel, WhisperProcessor
+from transformers import WavLMModel, AutoFeatureExtractor
+from typing import Optional
 
 
 class AudioEncoder(nn.Module):
     """
-    Audio encoder that uses Whisper to extract audio features
+    Audio encoder that uses WavLM to extract audio features
     and projects them to Llama's embedding space.
+    Optionally uses Q-Former for better audio-text alignment.
     """
 
     def __init__(
         self,
-        whisper_model: str = "openai/whisper-medium",
+        wavlm_model: str = "microsoft/wavlm-base-plus",
         llama_dim: int = 4096,
-        freeze_whisper: bool = True,
+        freeze_encoder: bool = True,
+        max_audio_len: float = 5.0,  # seconds
+        sampling_rate: int = 16000,
+        use_qformer: bool = False,
+        num_query_tokens: int = 32,
+        qformer_layers: int = 6,
+        dropout: float = 0.1,
     ):
         """
         Initialize the AudioEncoder.
 
         Args:
-            whisper_model (str): Whisper model name/path. Default: "openai/whisper-medium"
+            wavlm_model (str): WavLM model name/path. Default: "microsoft/wavlm-base-plus"
             llama_dim (int): Llama embedding dimension. Default: 4096
-            freeze_whisper (bool): Whether to freeze Whisper parameters. Default: True
+            freeze_encoder (bool): Whether to freeze WavLM parameters. Default: True
+            max_audio_len (float): Maximum audio length in seconds. Default: 5.0
+            sampling_rate (int): Audio sampling rate. Default: 16000
+            use_qformer (bool): Whether to use Q-Former. Default: False
+            num_query_tokens (int): Number of Q-Former query tokens. Default: 32
+            qformer_layers (int): Number of Q-Former layers. Default: 6
+            dropout (float): Dropout rate for regularization. Default: 0.1
         """
         super().__init__()
 
-        # Load Whisper model
-        print(f"Loading Whisper model: {whisper_model}")
-        self.whisper = WhisperModel.from_pretrained(whisper_model)
-        self.processor = WhisperProcessor.from_pretrained(whisper_model)
+        # Load WavLM model
+        print(f"Loading WavLM model: {wavlm_model}")
+        self.encoder = WavLMModel.from_pretrained(wavlm_model)
+        self.processor = AutoFeatureExtractor.from_pretrained(wavlm_model)
 
-        # Get Whisper dimension
-        self.whisper_dim = self.whisper.config.d_model  # 1024 for medium, 512 for base
+        # Get WavLM dimension
+        self.encoder_dim = self.encoder.config.hidden_size  # 768 for base
         self.llama_dim = llama_dim
 
-        # Simple linear projection (as requested)
-        self.projection = nn.Linear(self.whisper_dim, llama_dim)
+        # Audio settings
+        self.sampling_rate = sampling_rate
+        self.max_audio_len = max_audio_len
+        self.max_audio_samples = int(max_audio_len * sampling_rate)  # 5s * 16000 = 80000 samples
 
-        # Freeze Whisper if requested
-        if freeze_whisper:
-            print("Freezing Whisper parameters")
-            for param in self.whisper.parameters():
+        # WavLM outputs ~50 tokens per second (320 samples per token)
+        # 5 seconds -> ~249 tokens
+        self.expected_seq_len = int(max_audio_len * 50)
+
+        # Use Q-Former or simple projection
+        self.use_qformer = use_qformer
+        self.dropout = nn.Dropout(dropout)
+
+        if use_qformer:
+            from llama.qformer import QFormer
+            self.qformer = QFormer(
+                audio_dim=self.encoder_dim,
+                hidden_size=768,
+                output_dim=llama_dim,
+                num_query_tokens=num_query_tokens,
+                num_layers=qformer_layers,
+                num_heads=12,
+                ffn_dim=3072,
+                dropout=dropout,
+            )
+            self.projection = None
+            self.output_seq_len = num_query_tokens
+            print(f"Using Q-Former with {num_query_tokens} query tokens, dropout={dropout}")
+        else:
+            self.qformer = None
+            self.projection = nn.Linear(self.encoder_dim, llama_dim)
+            self.output_seq_len = self.expected_seq_len
+            print(f"Using simple linear projection, dropout={dropout}")
+
+        # Freeze encoder if requested
+        if freeze_encoder:
+            print("Freezing WavLM parameters")
+            for param in self.encoder.parameters():
                 param.requires_grad = False
-            self.whisper.eval()
+            self.encoder.eval()
 
-        self.freeze_whisper = freeze_whisper
+        self.freeze_encoder = freeze_encoder
 
-    def forward(self, audio_features: torch.Tensor) -> torch.Tensor:
+        print(f"Audio config: {max_audio_len}s, {self.max_audio_samples} samples")
+        print(f"Output sequence length: {self.output_seq_len} tokens")
+
+    def forward(self, audio_input: torch.Tensor) -> torch.Tensor:
         """
         Forward pass through the audio encoder.
 
         Args:
-            audio_features (torch.Tensor): Mel-spectrogram features [batch, 80, seq_len]
-                                          or input_features from WhisperProcessor
+            audio_input (torch.Tensor): Raw audio waveform [batch, samples]
 
         Returns:
-            torch.Tensor: Projected audio embeddings [batch, audio_seq_len, llama_dim]
+            torch.Tensor: Audio embeddings [batch, seq_len, llama_dim]
+                         seq_len = num_query_tokens if use_qformer else ~249
         """
-        # Encode audio with Whisper
-        if self.freeze_whisper:
+        # Encode audio with WavLM
+        if self.freeze_encoder:
             with torch.no_grad():
-                encoder_outputs = self.whisper.encoder(
-                    audio_features,
+                encoder_outputs = self.encoder(
+                    audio_input,
                     return_dict=True
                 )
         else:
-            encoder_outputs = self.whisper.encoder(
-                audio_features,
+            encoder_outputs = self.encoder(
+                audio_input,
                 return_dict=True
             )
 
-        # Get last hidden state: [batch, audio_seq_len, whisper_dim]
+        # Get last hidden state: [batch, audio_seq_len, encoder_dim]
         audio_embeds = encoder_outputs.last_hidden_state
 
-        # Project to Llama space: [batch, audio_seq_len, llama_dim]
-        audio_embeds = self.projection(audio_embeds)
+        # Project to Llama space
+        if self.use_qformer:
+            # Q-Former: [batch, num_query_tokens, llama_dim]
+            audio_embeds = self.qformer(audio_embeds)
+        else:
+            # Linear projection: [batch, audio_seq_len, llama_dim]
+            audio_embeds = self.projection(audio_embeds)
+
+        # Apply dropout for regularization
+        audio_embeds = self.dropout(audio_embeds)
 
         return audio_embeds
 
-    def encode_audio(self, audio_path: str, sampling_rate: int = 16000) -> torch.Tensor:
+    def load_audio(self, audio_path: str) -> torch.Tensor:
         """
-        Load and encode an audio file.
+        Load and preprocess an audio file to fixed length.
 
         Args:
             audio_path (str): Path to audio file
-            sampling_rate (int): Target sampling rate. Default: 16000
 
         Returns:
-            torch.Tensor: Input features ready for forward pass
+            torch.Tensor: Preprocessed audio [samples]
         """
         import soundfile as sf
-        import numpy as np
 
-        # Load audio file with soundfile (native FLAC support)
+        # Load audio file
         audio, sr = sf.read(audio_path, dtype='float32')
 
         # Convert to mono if stereo
@@ -103,15 +157,45 @@ class AudioEncoder(nn.Module):
             audio = audio.mean(axis=1)
 
         # Resample if necessary
-        if sr != sampling_rate:
+        if sr != self.sampling_rate:
             import resampy
-            audio = resampy.resample(audio, sr, sampling_rate)
+            audio = resampy.resample(audio, sr, self.sampling_rate)
 
-        # Process with Whisper processor
-        input_features = self.processor(
-            audio,
-            sampling_rate=sampling_rate,
-            return_tensors="pt"
-        ).input_features
+        # Pad or truncate to fixed length
+        if len(audio) > self.max_audio_samples:
+            audio = audio[:self.max_audio_samples]
+        elif len(audio) < self.max_audio_samples:
+            padding = self.max_audio_samples - len(audio)
+            audio = np.pad(audio, (0, padding), mode='constant', constant_values=0)
 
-        return input_features
+        return torch.from_numpy(audio)
+
+
+# Keep backward compatibility with old name
+def load_audio_fixed_length(audio_path: str, max_len_samples: int, sampling_rate: int = 16000) -> torch.Tensor:
+    """
+    Standalone function to load audio with fixed length.
+    """
+    import soundfile as sf
+    import numpy as np
+
+    # Load audio file
+    audio, sr = sf.read(audio_path, dtype='float32')
+
+    # Convert to mono if stereo
+    if len(audio.shape) > 1:
+        audio = audio.mean(axis=1)
+
+    # Resample if necessary
+    if sr != sampling_rate:
+        import resampy
+        audio = resampy.resample(audio, sr, sampling_rate)
+
+    # Pad or truncate to fixed length
+    if len(audio) > max_len_samples:
+        audio = audio[:max_len_samples]
+    elif len(audio) < max_len_samples:
+        padding = max_len_samples - len(audio)
+        audio = np.pad(audio, (0, padding), mode='constant', constant_values=0)
+
+    return torch.from_numpy(audio)
