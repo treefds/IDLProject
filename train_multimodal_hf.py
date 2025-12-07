@@ -267,8 +267,8 @@ class AudioDeepfakeDataset(Dataset):
 
                 # For deepfake_only mode, we might want to simplify the prompt/response
                 # For now, use the original prompt/response from data
-                prompt_text = f"User: {prompt}\nAssistant:"
-                full_text = f"User: {prompt}\nAssistant: {response}"
+                prompt_text = f"<|start_header_id|>user<|end_header_id|>\n\n{prompt}\n<|start_header_id|>assistant<|end_header_id|>\n"
+                full_text = f"<|start_header_id|>user<|end_header_id|>{prompt}\n<|start_header_id|>assistant<|end_header_id|>\n{response}"
 
                 # Tokenize full text for training loss
                 encoded = self.tokenizer(
@@ -347,6 +347,7 @@ def train_epoch(
         model.llama.eval()
 
     total_loss = 0
+    loss_cnt = 0
     optimizer.zero_grad()
     progress_bar = tqdm(dataloader, desc=f"Epoch {epoch}")
 
@@ -390,7 +391,9 @@ def train_epoch(
             optimizer.zero_grad()
 
         total_loss += loss.item() * gradient_accumulation_steps
-        progress_bar.set_postfix({'loss': f"{loss.item() * gradient_accumulation_steps:.4f}"})
+
+        loss_cnt += 1
+        progress_bar.set_postfix({'loss': f"{loss.item() * gradient_accumulation_steps:.4f} | {total_loss / loss_cnt:.4f}"})
 
     # Handle remaining gradients if steps not divisible by accumulation
     if (step + 1) % gradient_accumulation_steps != 0:
@@ -424,13 +427,23 @@ def evaluate(
     fake_correct = 0
     fake_total = 0
 
+    speaker_correct = 0
+    speaker_total = 0
+    speaker_same_correct = 0
+    speaker_same_total = 0
+    speaker_diff_correct = 0
+    speaker_diff_total = 0
+
     progress_bar = tqdm(dataloader, desc="Evaluating")
 
     # Determine dtype for autocast
     amp_dtype = torch.float16 if model.freeze_llama else torch.bfloat16
 
+    loss_sum = 0.0
+    loss_cnt = 0
+
     with torch.no_grad():
-        for batch in progress_bar:
+        for i_prog, batch in enumerate(progress_bar):
             # Move to device
             audio_features = batch['audio_features'].to(device)
             audio_features_2 = batch['audio_features_2'].to(device) if num_audio == 2 else None
@@ -481,7 +494,7 @@ def evaluate(
                 generated = model.llama.generate(
                     inputs_embeds=inputs_embeds,
                     attention_mask=full_attention_mask,
-                    max_new_tokens=50,
+                    max_new_tokens=1000,
                     do_sample=False,
                     pad_token_id=tokenizer.pad_token_id,
                 )
@@ -490,12 +503,18 @@ def evaluate(
             for i, gen_ids in enumerate(generated):
                 gen_text = tokenizer.decode(gen_ids, skip_special_tokens=True).lower()
                 gt_response = responses[i].lower()
+                if i % 2 == 0:
+                    print("[Sampled response]", gen_text)
 
                 # Determine ground truth label
-                gt_is_fake = 'fake' in gt_response
+                gt_is_fake = 'speaker 2: deepfake' in gt_response
 
                 # Determine predicted label
-                pred_is_fake = 'fake' in gen_text
+                pred_is_fake = 'speaker 2: deepfake' in gen_text
+
+                # Determine ground truth for speaker relationship
+                gt_speaker_relation = 'speaker relationship: different speakers' in gt_response
+                pred_speaker_relation = 'speaker relationship: different speakers' in gen_text
 
                 # Update metrics
                 total += 1
@@ -510,19 +529,44 @@ def evaluate(
                     real_total += 1
                     if not pred_is_fake:
                         real_correct += 1
+                
+                # update speaker relationship metrics
+                speaker_total += 1
+                if gt_speaker_relation == pred_speaker_relation:
+                    speaker_correct += 1
+                if gt_speaker_relation:
+                    speaker_diff_total += 1
+                    if pred_speaker_relation:
+                        speaker_diff_correct += 1
+                else:
+                    speaker_same_total += 1
+                    if not pred_speaker_relation:
+                        speaker_same_correct += 1
 
-            progress_bar.set_postfix({'loss': f"{outputs['loss'].item():.4f}"})
+
+            loss_sum += outputs['loss'].item()
+            loss_cnt += 1
+            progress_bar.set_postfix({'loss': f"{outputs['loss'].item():.4f} | {loss_sum / loss_cnt :.4f} | racc {real_correct / real_total if real_total > 0 else 0} | facc {fake_correct / fake_total if fake_total > 0 else 0} | sacc {speaker_correct / speaker_total if speaker_total > 0 else 0} | ssacc {speaker_same_correct / speaker_same_total if speaker_same_total > 0 else 0} | sdacc {speaker_diff_correct / speaker_diff_total if speaker_diff_total > 0 else 0}"})
+
+            if i_prog >= 100:  # Too many samples
+                break
 
     n = len(dataloader)
     acc = correct / total if total > 0 else 0
 
     return {
-        'loss': total_loss / n,
+        'loss': total_loss / loss_cnt,
         'acc': acc,
         'real_acc': real_correct / real_total if real_total > 0 else 0,
         'fake_acc': fake_correct / fake_total if fake_total > 0 else 0,
         'real_total': real_total,
         'fake_total': fake_total,
+        'speaker_acc': speaker_correct / speaker_total if speaker_total > 0 else 0,
+        'speaker_total': speaker_total,
+        'speaker_same_acc': speaker_same_correct / speaker_same_total if speaker_same_total > 0 else 0,
+        'speaker_same_total': speaker_same_total,
+        'speaker_diff_acc': speaker_diff_correct / speaker_diff_total if speaker_diff_total > 0 else 0,
+        'speaker_diff_total': speaker_diff_total,
     }
 
 
@@ -685,6 +729,9 @@ def main():
     print(f"  Deepfake only: {args.deepfake_only}")
 
     for epoch in range(start_epoch, args.num_epochs + 1):
+
+        train_metrics = None
+
         train_metrics = train_epoch(
             model=model,
             dataloader=train_loader,
@@ -713,6 +760,7 @@ def main():
             )
             print(f"  Val Loss: {val_metrics['loss']:.4f}")
             print(f"  Acc: {val_metrics['acc']:.4f} | Real Acc: {val_metrics['real_acc']:.4f} ({val_metrics['real_total']}) | Fake Acc: {val_metrics['fake_acc']:.4f} ({val_metrics['fake_total']})")
+            print(f"  Speaker Acc: {val_metrics['speaker_acc']:.4f} ({val_metrics['speaker_total']}) | Same Acc: {val_metrics['speaker_same_acc']:.4f} ({val_metrics['speaker_same_total']}) | Diff Acc: {val_metrics['speaker_diff_acc']:.4f} ({val_metrics['speaker_diff_total']})")
 
         # Save checkpoint
         if epoch % args.save_every == 0:
