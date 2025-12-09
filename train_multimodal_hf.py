@@ -349,7 +349,7 @@ def train_epoch(
     total_loss = 0
     loss_cnt = 0
     optimizer.zero_grad()
-    progress_bar = tqdm(dataloader, desc=f"Epoch {epoch}")
+    progress_bar = tqdm(dataloader, desc=f"Epoch {epoch}", mininterval=3.0)
 
     # Determine dtype for autocast
     amp_dtype = torch.float16 if model.freeze_llama else torch.bfloat16
@@ -434,7 +434,7 @@ def evaluate(
     speaker_diff_correct = 0
     speaker_diff_total = 0
 
-    progress_bar = tqdm(dataloader, desc="Evaluating")
+    progress_bar = tqdm(dataloader, desc="Evaluating", mininterval=3.0)
 
     # Determine dtype for autocast
     amp_dtype = torch.float16 if model.freeze_llama else torch.bfloat16
@@ -503,8 +503,6 @@ def evaluate(
             for i, gen_ids in enumerate(generated):
                 gen_text = tokenizer.decode(gen_ids, skip_special_tokens=True).lower()
                 gt_response = responses[i].lower()
-                if i % 2 == 0:
-                    print("[Sampled response]", gen_text)
 
                 # Determine ground truth label
                 gt_is_fake = 'speaker 2: deepfake' in gt_response
@@ -515,6 +513,9 @@ def evaluate(
                 # Determine ground truth for speaker relationship
                 gt_speaker_relation = 'speaker relationship: different speakers' in gt_response
                 pred_speaker_relation = 'speaker relationship: different speakers' in gen_text
+
+                if i % 2 == 0:
+                    print(f"[Fake: {int(gt_is_fake)}/{int(pred_is_fake)}][Diff: {int(gt_speaker_relation)}/{int(pred_speaker_relation)}][Sampled response]", gen_text)
 
                 # Update metrics
                 total += 1

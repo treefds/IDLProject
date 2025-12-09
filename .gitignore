@@ -167,3 +167,4 @@ wandb/
 .vscode/
 
 eval.txt
+*.err

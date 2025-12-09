@@ -18,11 +18,11 @@ mkdir -p checkpoints/multimodal
 
 # Load modules (adjust based on PSC's module system)
 module purge
-module load cuda/12.1
+module load cuda/12.6
 module load anaconda3
 
 # Activate conda environment
-source activate llama
+source activate /ocean/projects/cis250230p/shared/envs/fish-speech
 
 # Set environment variables for distributed training
 export MASTER_ADDR=$(hostname)
@@ -37,20 +37,19 @@ echo "Master: $MASTER_ADDR:$MASTER_PORT"
 
 # Run single GPU training with Q-Former (Llama frozen)
 python train_multimodal_hf.py \
-    --train_data /ocean/projects/cis250230p/shared/data/audio_judgment/train_dataset_no_features.jsonl \
-    --val_data /ocean/projects/cis250230p/shared/data/audio_judgment/dev_dataset_no_features.jsonl \
-    --llama_model /ocean/projects/cis250230p/shared/train/llama3.2-3b \
+    --train_data /ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats/train_eval_pa_asvspoof_cot.jsonl \
+    --val_data /ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats/dev_pa_asvspoof_cot.jsonl \
+    --llama_model /ocean/projects/cis250230p/shared/train/llama3.2-1b \
     --audio_encoder microsoft/wavlm-base-plus \
     --output_dir checkpoints/multimodal \
     --batch_size 8 \
     --gradient_accumulation_steps 2 \
-    --num_epochs 3 \
+    --num_epochs 5 \
     --lr 1e-4 \
     --num_workers 4 \
     --max_audio_len 5.0 \
     --freeze_llama \
     --use_qformer \
     --num_query_tokens 32 \
-    --qformer_layers 6
-
+    --qformer_layers 6 
 echo "Training completed!"

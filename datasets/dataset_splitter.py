@@ -36,153 +36,170 @@
 }
 """
 
-ASV_REASONS_DIR = "/ocean/projects/cis250230p/shared/data/new_reasoning/dev"
-SAVE_PATH = "/ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats/dev_pa_asvspoof_cot.jsonl"
 
-import os
-import json
-from glob import glob
-from tqdm import tqdm
-
-def format_audio_features(data: dict, default_label="Genuine") -> str:
-    """
-    Formats a dictionary of audio feature dictionaries into a readable string.
-    """
-    lines = []
-
-    for idx, (audio_key, features) in enumerate(data.items(), start=1):
-        temporal = features.get("temporal", {})
-        pitch = features.get("pitch", {})
-        formant = features.get("formant", {})
-        energy = features.get("energy", {})
-        silence = features.get("silence", {})
-        voice_quality = features.get("voice_quality", {})
-
-        lines.append(f"**Audio {idx}:**")
-        lines.append(f"Label: {default_label}")
-        lines.append("Features:")
-        lines.append(
-            f"Duration: {temporal.get('duration', 'N/A')}s, "
-            f"Sample Rate: {temporal.get('sampling_frequency', 'N/A')}Hz"
-        )
-        lines.append(
-            f"Pitch: mean={pitch.get('mean', 'N/A')}Hz, "
-            f"std={pitch.get('std', 'N/A')}Hz, "
-            f"range={pitch.get('range', 'N/A')}Hz"
-        )
-        lines.append(
-            f"Formants: F1={formant.get('F1_mean', 'N/A')}Hz, "
-            f"F2={formant.get('F2_mean', 'N/A')}Hz, "
-            f"F3={formant.get('F3_mean', 'N/A')}Hz"
-        )
-        lines.append(
-            f"Energy: mean={energy.get('mean', 'N/A')}dB, "
-            f"std={energy.get('std', 'N/A')}dB"
-        )
-        lines.append(
-            f"Silence: {silence.get('ratio', 'N/A') * 100}% of frames, "
-            f"{silence.get('segments', 'N/A')} segments"
-        )
-        lines.append(
-            f"Voice Quality: jitter={voice_quality.get('jitter', 'N/A')}, "
-            f"shimmer={voice_quality.get('shimmer', 'N/A')}, "
-            f"HNR={voice_quality.get('hnr_mean', 'N/A')}dB"
-        )
-        lines.append("")  # blank line between blocks
-
-    return "\n".join(lines)
-
-def build_new_obj(obj):
-    pt1 = obj["messages"][2]["content"].split("- Reasoning")[0]
-
-    new_obj = {
-        "authentic_audio": obj["metadata"]["audio1_path"],
-        "unknown_audio": obj["metadata"]["audio2_path"],
-        "prompt": "You are an audio analysis expert, working on deepfake detection. You have listened to two audios. The first audio is known to be authentic. The second audio's identity and authenticity is unknown. "
-                    "To help with determining if they are deepfake, you have access to their acoustic analysis:\n\n"
-                    + format_audio_features(obj["features"])
-                    + "\n\n"
-                    + "Are the input audio real or fake?\n\n"
-                    + "YOU MUST END YOUR RESPONSE IN THE FOLLOWING FORMAT:"
-                    + '- Speaker 1: [Genuine | Deepfake]\n- Speaker 2: [Genuine | Deepfake]\n- - Speaker Relationship: [Same Speaker | Different Speakers]',
-        "response": (pt1).strip()
-    }
-    return new_obj
-
-fs = open(SAVE_PATH, 'w')
-# fs2 = open(SAVE_PATH2, 'w')
-
-idx = 0
-authentic_count = 0
-fake_count = 0
-
-train_set_files = set()
-val_set_files = set()
-
-train_cnt = 0
-val_cnt = 0
-
-val_re = []
-val_df = []
-
-for filename in glob(os.path.join(ASV_REASONS_DIR, "*.jsonl")):
-    source_file_path = os.path.join(ASV_REASONS_DIR, filename)
-    # read lines
-    with open(source_file_path, 'r') as f:
-        lines = f.readlines()
-    # for each jsonline
+TAG = "eval"
 
 
-    for line in tqdm(lines):
-        idx += 1
-        obj = json.loads(line)
-        new_obj = build_new_obj(obj)
-        if obj["metadata"]["audio2_label"] == "genuine":
-            authentic_count += 1
-        else:
-            fake_count += 1
-        
-        fs.write(json.dumps(new_obj) + '\n')
-        
-        # if idx >= 90 and obj["metadata"]["audio1_filename"] not in train_set_files and obj["metadata"]["audio2_filename"] not in train_set_files:
+
+for TAG in ["train", "dev", "eval"]:
+    ASV_REASONS_DIR = f"/ocean/projects/cis250230p/shared/data/new_reasoning2/{TAG}"
+    SAVE_PATH = f"/ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats/{TAG}_pa_asvspoof_cot.jsonl"
+
+    import os
+    os.makedirs(os.path.dirname("/ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats/"), exist_ok=True)
+    import os
+    import json
+    from glob import glob
+    from tqdm import tqdm
+
+    def format_audio_features(data: dict, default_label="Genuine") -> str:
+        """
+        Formats a dictionary of audio feature dictionaries into a readable string.
+        """
+        lines = []
+
+        for idx, (audio_key, features) in enumerate(data.items(), start=1):
+            temporal = features.get("temporal", {})
+            pitch = features.get("pitch", {})
+            formant = features.get("formant", {})
+            energy = features.get("energy", {})
+            silence = features.get("silence", {})
+            voice_quality = features.get("voice_quality", {})
+
+            lines.append(f"**Audio {idx}:**")
+            lines.append("Features:")
+            lines.append(
+                f"Duration: {temporal.get('duration', 'N/A')}s, "
+                f"Sample Rate: {temporal.get('sampling_frequency', 'N/A')}Hz"
+            )
+            lines.append(
+                f"Pitch: mean={pitch.get('mean', 'N/A')}Hz, "
+                f"std={pitch.get('std', 'N/A')}Hz, "
+                f"range={pitch.get('range', 'N/A')}Hz"
+            )
+            lines.append(
+                f"Formants: F1={formant.get('F1_mean', 'N/A')}Hz, "
+                f"F2={formant.get('F2_mean', 'N/A')}Hz, "
+                f"F3={formant.get('F3_mean', 'N/A')}Hz"
+            )
+            lines.append(
+                f"Energy: mean={energy.get('mean', 'N/A')}dB, "
+                f"std={energy.get('std', 'N/A')}dB"
+            )
+            lines.append(
+                f"Silence: {silence.get('ratio', 'N/A') * 100}% of frames, "
+                f"{silence.get('segments', 'N/A')} segments"
+            )
+            lines.append(
+                f"Voice Quality: jitter={voice_quality.get('jitter', 'N/A')}, "
+                f"shimmer={voice_quality.get('shimmer', 'N/A')}, "
+                f"HNR={voice_quality.get('hnr_mean', 'N/A')}dB"
+            )
+            lines.append("")  # blank line between blocks
+
+        return "\n".join(lines)
+
+    def build_new_obj(obj):
+
+        stuff = obj["messages"][2]["content"].split("- Reasoning:")
+        if len(stuff) < 2: 
+            print("uhoh")
+            return None
+        pt1 = stuff[1]
+        pt2 = obj["messages"][2]["content"].split("\n- Reasoning:")[0][
+            obj["messages"][2]["content"].find("- Speaker 1"):
+        ]
+
+        new_obj = {
+            "authentic_audio": obj["metadata"]["audio1_path"],
+            "unknown_audio": obj["metadata"]["audio2_path"],
+            "prompt": "You are an audio analysis expert, working on deepfake detection. You have listened to two audios. The first audio is known to be authentic. The second audio's identity and authenticity is unknown. "
+                        "To help with determining if they are deepfake, you have access to their acoustic analysis:\n\n"
+                        + format_audio_features(obj["features"])
+                        + "\n\n"
+                        + "Are the input audio real or fake?\n\n"
+                        + "YOU MUST END YOUR RESPONSE IN THE FOLLOWING FORMAT:"
+                        + '- Speaker 1: [Genuine | Deepfake]\n- Speaker 2: [Genuine | Deepfake]\n- - Speaker Relationship: [Same Speaker | Different Speakers]',
+            "response": (pt1 + '\n' + pt2).strip()
+        }
+        return new_obj
+
+    fs = open(SAVE_PATH, 'w')
+    # fs2 = open(SAVE_PATH2, 'w')
+
+    idx = 0
+    authentic_count = 0
+    fake_count = 0
+
+    train_set_files = set()
+    val_set_files = set()
+
+    train_cnt = 0
+    val_cnt = 0
+
+    val_re = []
+    val_df = []
+
+    for filename in glob(os.path.join(ASV_REASONS_DIR, "*.jsonl")):
+        source_file_path = os.path.join(ASV_REASONS_DIR, filename)
+        # read lines
+        with open(source_file_path, 'r') as f:
+            lines = f.readlines()
+        # for each jsonline
+
+
+        for line in tqdm(lines):
+            idx += 1
+            obj = json.loads(line)
+            new_obj = build_new_obj(obj)
+            if new_obj is None:
+                continue
+            if obj["metadata"]["audio2_label"] == "genuine":
+                authentic_count += 1
+            else:
+                fake_count += 1
             
-        #     if obj["metadata"]["audio1_label"] == "genuine":
-        #         val_re.append(json.dumps(new_obj) + '\n')
-        #     else:
-        #         val_df.append(json.dumps(new_obj) + '\n')
-        #     val_set_files.add(obj["metadata"]["audio2_filename"])
-        #     val_set_files.add(obj["metadata"]["audio1_filename"])
-        #     val_cnt += 1
-        #     idx = 1
-        # elif obj["metadata"]["audio1_filename"]  in val_set_files or obj["metadata"]["audio2_filename"] in val_set_files:
-        #     idx += 1
-        #     if idx >= 3:
-        #         if obj["metadata"]["audio1_label"] == "genuine":
-        #             val_re.append(json.dumps(new_obj) + '\n')
-        #         else:
-        #             val_df.append(json.dumps(new_obj) + '\n')
-        #         val_set_files.add(obj["metadata"]["audio2_filename"])
-        #         val_set_files.add(obj["metadata"]["audio1_filename"])
-        #         val_cnt += 1
-        # else:
+            fs.write(json.dumps(new_obj) + '\n')
+            
+            # if idx >= 90 and obj["metadata"]["audio1_filename"] not in train_set_files and obj["metadata"]["audio2_filename"] not in train_set_files:
+                
+            #     if obj["metadata"]["audio1_label"] == "genuine":
+            #         val_re.append(json.dumps(new_obj) + '\n')
+            #     else:
+            #         val_df.append(json.dumps(new_obj) + '\n')
+            #     val_set_files.add(obj["metadata"]["audio2_filename"])
+            #     val_set_files.add(obj["metadata"]["audio1_filename"])
+            #     val_cnt += 1
+            #     idx = 1
+            # elif obj["metadata"]["audio1_filename"]  in val_set_files or obj["metadata"]["audio2_filename"] in val_set_files:
+            #     idx += 1
+            #     if idx >= 3:
+            #         if obj["metadata"]["audio1_label"] == "genuine":
+            #             val_re.append(json.dumps(new_obj) + '\n')
+            #         else:
+            #             val_df.append(json.dumps(new_obj) + '\n')
+            #         val_set_files.add(obj["metadata"]["audio2_filename"])
+            #         val_set_files.add(obj["metadata"]["audio1_filename"])
+            #         val_cnt += 1
+            # else:
 
-        #     fs.write(json.dumps(new_obj) + '\n')
-        #     idx += 1
-        #     train_set_files.add(obj["metadata"]["audio2_filename"])
-        #     train_set_files.add(obj["metadata"]["audio1_filename"])
-        #     train_cnt += 1
+            #     fs.write(json.dumps(new_obj) + '\n')
+            #     idx += 1
+            #     train_set_files.add(obj["metadata"]["audio2_filename"])
+            #     train_set_files.add(obj["metadata"]["audio1_filename"])
+            #     train_cnt += 1
 
-fs.close()
+    fs.close()
 
-# print(f"Length: val re: {len(val_re)}, df: {len(val_df)}")
-# length = min(len(val_df), len(val_re))
-# val_re = val_re[:length]
-# val_df = val_df[:length]
-# for re, df in zip(val_re, val_df):
-#     fs2.write(re)
-#     fs2.write(df)
+    # print(f"Length: val re: {len(val_re)}, df: {len(val_df)}")
+    # length = min(len(val_df), len(val_re))
+    # val_re = val_re[:length]
+    # val_df = val_df[:length]
+    # for re, df in zip(val_re, val_df):
+    #     fs2.write(re)
+    #     fs2.write(df)
 
 
 
-# fs2.close()
-print(f"Authentic: {authentic_count}, Fake: {fake_count}")
+    # fs2.close()
+    print(f"Authentic: {authentic_count}, Fake: {fake_count}")
