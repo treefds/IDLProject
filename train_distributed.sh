@@ -1,7 +1,7 @@
 #!/bin/bash
-#SBATCH --job-name=multimodal-llama
-#SBATCH --output=logs/%x_%j.out
-#SBATCH --error=logs/%x_%j.err
+#SBATCH --job-name=LLAMA-Unfreeze-ShortCOT
+#SBATCH --output=%x_%j.out
+#SBATCH --error=%x_%j.err
 #SBATCH --partition=GPU-shared
 #SBATCH --nodes=1
 #SBATCH --gpus=h100-80:1
