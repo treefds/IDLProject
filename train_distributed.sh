@@ -4,13 +4,13 @@
 #SBATCH --error=logs/%x_%j.err
 #SBATCH --partition=GPU-shared
 #SBATCH --nodes=1
-#SBATCH --gpus=h100:1
+#SBATCH --gpus=h100-80:1
 #SBATCH --cpus-per-gpu=5
-#SBATCH --time=47:59:00
+#SBATCH --time=24:00:00
 #SBATCH --account=cis250230p
 
 # Change to code directory
-cd /ocean/projects/cis250230p/shared/train/llama
+cd /ocean/projects/cis250230p/pchang4/IDLProject
 
 # Create logs directory
 mkdir -p logs
@@ -24,10 +24,10 @@ module load anaconda3
 # Activate conda environment
 source activate /ocean/projects/cis250230p/shared/envs/fish-speech
 
-# Set environment variables for distributed training
-export MASTER_ADDR=$(hostname)
-export MASTER_PORT=29500
-export WORLD_SIZE=4
+# # Set environment variables for distributed training
+# export MASTER_ADDR=$(hostname)
+# export MASTER_PORT=29500
+export WORLD_SIZE=1
 
 # Print info
 echo "Job ID: $SLURM_JOB_ID"
@@ -44,12 +44,13 @@ python train_multimodal_hf.py \
     --output_dir checkpoints/multimodal \
     --batch_size 8 \
     --gradient_accumulation_steps 2 \
-    --num_epochs 5 \
+    --num_epochs 6 \
     --lr 1e-4 \
     --num_workers 4 \
     --max_audio_len 5.0 \
-    --freeze_llama \
     --use_qformer \
     --num_query_tokens 32 \
     --qformer_layers 6 
 echo "Training completed!"
+#    --freeze_llama \ removed
+
