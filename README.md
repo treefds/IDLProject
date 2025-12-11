@@ -1,7 +1,7 @@
 
 <div align="center">
 
- # Language Models for Efficient Deepfake Audio Detection with Feature-Guided Reasoning
+ # Rethinking Small-Scale Language Models for Efficient Deepfake Audio Detection with Feature-Guided Reasoning
 
 Pengyu Chang, Runkun Chen, Yixiong Fang, Yuante Li \
 *(In alphabetical order)*
