@@ -39,14 +39,15 @@
 
 TAG = "eval"
 
+MODE = "nocot"  # shortcot or longcot or nocot
 
-
-for TAG in ["train", "dev", "eval"]:
-    ASV_REASONS_DIR = f"/ocean/projects/cis250230p/shared/data/new_reasoning2/{TAG}"
-    SAVE_PATH = f"/ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats/{TAG}_pa_asvspoof_cot.jsonl"
+for TAG in ["train", "eval", "dev"]:
+    ASV_REASONS_DIR = f"/ocean/projects/cis250230p/rchen13/artifacts/new_reasoning_nogt/{TAG}"
+    SAVE_PATH = f"/ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats_zeroshot_plus/{TAG}_pa_nocot.jsonl"
 
     import os
-    os.makedirs(os.path.dirname("/ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats/"), exist_ok=True)
+    assert not os.path.isfile(SAVE_PATH), f"{SAVE_PATH} already exists!"
+    os.makedirs(os.path.dirname(SAVE_PATH), exist_ok=True)
     import os
     import json
     from glob import glob
@@ -105,21 +106,33 @@ for TAG in ["train", "dev", "eval"]:
         if len(stuff) < 2: 
             print("uhoh")
             return None
-        pt1 = stuff[1]
-        pt2 = obj["messages"][2]["content"].split("\n- Reasoning:")[0][
-            obj["messages"][2]["content"].find("- Speaker 1"):
-        ]
+        
+        if MODE == "shortcot":
+            pt1 = stuff[1]
+            pt2 = obj["messages"][2]["content"].split("\n- Reasoning:")[0][
+                obj["messages"][2]["content"].find("- Speaker 1"):
+            ]
+        elif MODE == "longcot":
+            pt1 = "" # empty
+            pt2 = stuff[0]
+        elif MODE == "nocot":
+            pt1 = ""
+            pt2 = obj["messages"][2]["content"].split("\n- Reasoning:")[0][
+                obj["messages"][2]["content"].find("- Speaker 1"):
+            ]
+        else:
+            raise ValueError(f"Unknown MODE: {MODE}")
 
         new_obj = {
             "authentic_audio": obj["metadata"]["audio1_path"],
             "unknown_audio": obj["metadata"]["audio2_path"],
             "prompt": "You are an audio analysis expert, working on deepfake detection. You have listened to two audios. The first audio is known to be authentic. The second audio's identity and authenticity is unknown. "
-                        "To help with determining if they are deepfake, you have access to their acoustic analysis:\n\n"
+                        "You have access to their acoustic analysis:\n\n"
                         + format_audio_features(obj["features"])
                         + "\n\n"
                         + "Are the input audio real or fake?\n\n"
-                        + "YOU MUST END YOUR RESPONSE IN THE FOLLOWING FORMAT:"
-                        + '- Speaker 1: [Genuine | Deepfake]\n- Speaker 2: [Genuine | Deepfake]\n- - Speaker Relationship: [Same Speaker | Different Speakers]',
+                        + "OUTPUT DIRECTLY WITHOUT ANY EXPLANATION. YOU MUST RESPOND IN THE FOLLOWING FORMAT:"
+                        + '- Speaker 1: [Genuine or Deepfake]\n- Speaker 2: [Genuine or Deepfake]\n- - Speaker Relationship: [Same Speaker or Different Speakers]',
             "response": (pt1 + '\n' + pt2).strip()
         }
         return new_obj

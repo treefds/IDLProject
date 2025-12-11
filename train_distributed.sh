@@ -1,20 +1,18 @@
 #!/bin/bash
-#SBATCH --job-name=multimodal-llama
-#SBATCH --output=logs/%x_%j.out
-#SBATCH --error=logs/%x_%j.err
+#SBATCH --job-name=multimodal-llama-zeroshotplus
+#SBATCH --output=/ocean/projects/cis250230p/rchen13/explogs/zeroshotplus_asv_full_standard/%x_%j.out
+#SBATCH --error=/ocean/projects/cis250230p/rchen13/explogs/zeroshotplus_asv_full_standard/%x_%j.err
+#SBATCH --gres=gpu:h100-80:1
+#SBATCH --mem=20GB
+#SBATCH --time=48:00:00
 #SBATCH --partition=GPU-shared
-#SBATCH --nodes=1
-#SBATCH --gpus=h100:1
-#SBATCH --cpus-per-gpu=5
-#SBATCH --time=47:59:00
 #SBATCH --account=cis250230p
 
 # Change to code directory
-cd /ocean/projects/cis250230p/shared/train/llama
+cd /ocean/projects/cis250230p/rchen13/proj/IDLProject
 
-# Create logs directory
-mkdir -p logs
-mkdir -p checkpoints/multimodal
+
+mkdir -p checkpoints/multimodal_totalzero
 
 # Load modules (adjust based on PSC's module system)
 module purge
@@ -37,16 +35,17 @@ echo "Master: $MASTER_ADDR:$MASTER_PORT"
 
 # Run single GPU training with Q-Former (Llama frozen)
 python train_multimodal_hf.py \
-    --train_data /ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats/train_eval_pa_asvspoof_cot.jsonl \
-    --val_data /ocean/projects/cis250230p/rchen13/artifacts/new_reason_chats/dev_pa_asvspoof_cot.jsonl \
+    --train_data /ocean/projects/cis250230p/rchen13/artifacts/new_zeroshot_chats/train_eval_pa_asvspoof_cot.jsonl \
+    --val_data /ocean/projects/cis250230p/rchen13/artifacts/new_zeroshot_chats/dev_pa_asvspoof_cot.jsonl \
     --llama_model /ocean/projects/cis250230p/shared/train/llama3.2-1b \
     --audio_encoder microsoft/wavlm-base-plus \
-    --output_dir checkpoints/multimodal \
+    --output_dir checkpoints/multimodal_totalzero \
     --batch_size 8 \
     --gradient_accumulation_steps 2 \
     --num_epochs 5 \
     --lr 1e-4 \
     --num_workers 4 \
+    --max_seq_len 1200 \
     --max_audio_len 5.0 \
     --freeze_llama \
     --use_qformer \

@@ -581,7 +581,7 @@ def main():
     parser.add_argument('--batch_size', type=int, default=4, help='Batch size')
     parser.add_argument('--num_epochs', type=int, default=3, help='Number of epochs')
     parser.add_argument('--lr', type=float, default=1e-3, help='Learning rate')
-    parser.add_argument('--max_seq_len', type=int, default=512, help='Maximum sequence length')
+    parser.add_argument('--max_seq_len', type=int, default=412, help='Maximum sequence length')
     parser.add_argument('--max_audio_len', type=float, default=5.0, help='Maximum audio length in seconds')
     parser.add_argument('--save_every', type=int, default=1, help='Save checkpoint every N epochs')
     parser.add_argument('--gradient_accumulation_steps', type=int, default=1, help='Gradient accumulation steps')
