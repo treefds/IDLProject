@@ -1,12 +1,15 @@
 
-<div align="center" style="font-size: 16pt; font-weight: bold;">Rethinking Small-Scale Language Models for Efficient Deepfake Audio Detection with Feature-Guided Reasoning</div>
+<div align="center">
 
-<div align="center" style="padding: 10pt 0 10pt 0; font-weight: bold">Pengyu Chang, Runkun Chen, Yixiong Fang, Yuante Li</div>
-<div align="center" style="font-style: italic;">(In alphabetical order)</div>
-<div align="center" style="padding: 6pt 20pt 30pt 20pt">Final Project for 11-785 Introduction to Deep Learning </div>
+ # Language Models for Efficient Deepfake Audio Detection with Feature-Guided Reasoning
 
-<div align="center" style="padding: 0pt 30pt 30pt 20pt">
-<div style="font-weight: bold">Abstract</div>
+Pengyu Chang, Runkun Chen, Yixiong Fang, Yuante Li \
+*(In alphabetical order)*
+
+Final Project for 11-785 Introduction to Deep Learning
+
+
+##### Abstract
 <p>
 Detecting synthetic and impersonated speech ("deepfakes") has become increasingly difficult as evolving speech synthesis methods achieve near-human realism.
 In this work, we propose a Audio–Large Language Model (ALLM) pipeline designed to verify speaker identities and detect deepfake attacks.
@@ -15,6 +18,8 @@ Our method enabled the model to reason over acoustic evidence before classificat
 We also created a novel dataset to support the training process. 
 We benchmarked our method against existing ALLM model, achieving better performance when using CoT.
 Extensive experiments are conducted to demonstrate the effectiveness and limitations of our method.
+</p>
+
 </div>
 
 ---
