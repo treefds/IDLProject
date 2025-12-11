@@ -3,7 +3,7 @@
 
  # Rethinking Small-Scale Language Models for Efficient Deepfake Audio Detection with Feature-Guided Reasoning
 
-Pengyu Chang, Runkun Chen, Yixiong Fang, Yuante Li \
+**Pengyu Chang, Runkun Chen, Yixiong Fang, Yuante Li** \
 *(In alphabetical order)*
 
 Final Project for 11-785 Introduction to Deep Learning
