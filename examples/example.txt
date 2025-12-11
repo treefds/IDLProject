@@ -1,0 +1,19 @@
+CoT Deepfake Detection Model Examples
+
+==================================================
+=== CoT Model Inference Example ===
+
+Classification logits: tensor([[-15.1801,  -0.6012]], device='cuda:0')
+Predicted class: tensor([1], device='cuda:0')
+Rationale: 
+Verdict: authentic
+
+=== CoT Model Training Example ===
+
+Training losses:
+  Classification loss: 4.1568
+  Token prediction loss: 7.9983
+  Feature reconstruction loss: 2.3984
+  Total loss: 14.5535
+
+Training step completed.
